@@ -1,0 +1,478 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#E9EDF1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BIST Sinyal">
+<title>BIST Sinyal</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #E9EDF1;
+    --ink: #17202B;
+    --muted: #5D6B7A;
+    --line: #C9D1D9;
+    --hold: #0E7C57;
+    --wait: #B87A06;
+    --loss: #B83A3A;
+    --idle: #8A96A3;
+    --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+    --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: var(--body);
+    font-size: 16px;
+    line-height: 1.45;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 0 18px 40px; }
+
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 22px 0 14px; border-bottom: 2px solid var(--ink); }
+  h1 { font-family: var(--cond); font-weight: 700; font-size: 2.1rem; line-height: 1; margin: 0; letter-spacing: 0.01em; }
+  #updated { margin: 6px 0 0; font-size: 0.85rem; color: var(--muted); }
+  #refresh {
+    font: 600 0.95rem var(--body); color: var(--ink); background: transparent;
+    border: 1.5px solid var(--ink); border-radius: 999px; padding: 8px 16px; cursor: pointer;
+  }
+  #refresh:disabled { opacity: 0.5; }
+  #refresh:focus-visible, a:focus-visible { outline: 3px solid var(--wait); outline-offset: 2px; }
+
+  section { margin-top: 26px; }
+  h2 { font-family: var(--body); font-weight: 600; font-size: 1rem; margin: 0 0 4px; display: flex; justify-content: space-between; }
+  h2 .count { color: var(--muted); font-weight: 500; }
+
+  .row {
+    display: grid; grid-template-columns: 6.2rem 1fr auto; align-items: center; gap: 4px 12px;
+    padding: 12px 0 12px 12px; border-bottom: 1px solid var(--line); position: relative;
+  }
+  .row::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 2px; background: var(--c, var(--idle)); }
+  .tick { font-family: var(--cond); font-weight: 700; font-size: 2.15rem; line-height: 0.95; letter-spacing: 0.005em; }
+  .mid { font-size: 0.92rem; color: var(--muted); }
+  .mid b { color: var(--ink); font-weight: 600; }
+  .big { font-family: var(--cond); font-weight: 600; font-size: 1.6rem; line-height: 1; text-align: right; color: var(--c, var(--ink)); }
+  .sub { grid-column: 2 / 4; font-size: 0.82rem; color: var(--muted); }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 600; color: var(--wait); border: 1px solid var(--wait); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+
+  .empty { padding: 14px 0; color: var(--muted); font-size: 0.92rem; border-bottom: 1px solid var(--line); }
+  .err { margin-top: 18px; padding: 12px 14px; border-left: 4px solid var(--loss); background: #F6E3E3; font-size: 0.9rem; }
+  .info { margin-top: 18px; padding: 12px 14px; border-left: 4px solid var(--wait); background: #F5EBD7; font-size: 0.9rem; }
+  .tag.guard { color: var(--loss); border-color: var(--loss); }
+
+  footer { margin-top: 34px; font-size: 0.78rem; color: var(--muted); }
+
+  button.row { width: 100%; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+  button.row:focus-visible { outline: 3px solid var(--wait); outline-offset: -3px; }
+  button.row:hover { background: rgba(23,32,43,0.03); }
+  .more { color: var(--ink); font-weight: 600; white-space: nowrap; }
+  .more::after { content: " ▾"; display: inline-block; transition: transform 0.2s; }
+  button.row[aria-expanded="true"] .more::after { transform: rotate(180deg); }
+
+  .detail { padding: 4px 0 18px 12px; border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+  .detail h3 { font-size: 0.95rem; margin: 16px 0 4px; }
+  .detail p { margin: 0 0 6px; }
+  .detail .k { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .prob { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
+  .prob .num { font-family: var(--cond); font-weight: 700; font-size: 2.4rem; line-height: 1; color: var(--hold); }
+  .prob .num.low { color: var(--loss); }
+  .meter { height: 8px; border-radius: 4px; background: #F1DCDC; overflow: hidden; margin: 8px 0 6px; }
+  .meter span { display: block; height: 100%; background: var(--hold); }
+  .note { font-size: 0.8rem; color: var(--muted); }
+  .checks { list-style: none; padding: 0; margin: 6px 0 0; }
+  .checks li { padding: 5px 0 5px 26px; position: relative; border-top: 1px dashed var(--line); }
+  .checks li::before { position: absolute; left: 2px; top: 4px; font-weight: 700; }
+  .checks li.ok::before { content: "✓"; color: var(--hold); }
+  .checks li.no::before { content: "✗"; color: var(--loss); }
+  .checks li small { display: block; color: var(--muted); }
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; text-align: center; }
+  .levels div { border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; }
+  .levels b { display: block; font-family: var(--cond); font-size: 1.3rem; }
+  .levels small { color: var(--muted); }
+
+  .pricebar { margin: 10px 0 2px; font-size: 0.9rem; color: var(--muted); }
+  .pricebar b { color: var(--ink); font-family: var(--cond); font-size: 1.35rem; font-weight: 600; margin-right: 6px; }
+  .chart { margin: 4px 0 6px; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .px { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+  .chart .grid { stroke: var(--line); stroke-width: 1; }
+  .chart .lbl { font: 600 11px var(--body); }
+  .chart .ax { font: 500 11px var(--body); fill: var(--muted); }
+  .perf-sum { padding: 12px 0 4px; font-size: 0.95rem; }
+  .perf-sum b { font-family: var(--cond); font-size: 1.25rem; }
+  table.perf { width: 100%; border-collapse: collapse; font-size: 0.88rem; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  table.perf th, table.perf td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: right; }
+  table.perf th:first-child, table.perf td:first-child { text-align: left; }
+  table.perf th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+  .pos { color: var(--hold); } .neg { color: var(--loss); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .flash { animation: flash 0.9s ease-out; }
+    @keyframes flash { from { background: rgba(14,124,87,0.12); } to { background: transparent; } }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>BIST Sinyal</h1>
+      <p id="updated">Yükleniyor…</p>
+    </div>
+    <button id="refresh" type="button">Yenile</button>
+  </header>
+
+  <div id="stale"></div>
+  <div id="error"></div>
+
+  <section aria-labelledby="h-hold">
+    <h2 id="h-hold">İşlemde <span class="count" id="n-hold"></span></h2>
+    <div id="hold"></div>
+  </section>
+
+  <section aria-labelledby="h-wait">
+    <h2 id="h-wait">Hazırlananlar <span class="count" id="n-wait"></span></h2>
+    <div id="wait"></div>
+  </section>
+
+  <section aria-labelledby="h-closed">
+    <h2 id="h-closed">Son kapananlar</h2>
+    <div id="closed"></div>
+  </section>
+
+  <section aria-labelledby="h-perf">
+    <h2 id="h-perf">Son 12 ay</h2>
+    <div id="perf"></div>
+  </section>
+
+  <section aria-labelledby="h-watch">
+    <h2 id="h-watch">Takip listesi</h2>
+    <div id="watch"></div>
+  </section>
+
+  <footer>
+    4 saatlik grafik, BIST Buy/Sell Pro SON varsayılan ayarları. Fiyatlar yaklaşık 15 dakika gecikmeli; geçmiş günler resmi kapanış fiyatlarıyla (Borsa İstanbul). Kârla kapanma ihtimalleri son 1 yılın geçmiş işlemlerine dayanır, garanti değildir. Bilanço filtresi (indikatördeki gibi): bilançodan 5 gün önce ve sonraki 3 mum yeni işlem açılmaz. Sinyaller indikatörle aynıdır. Eski manipülasyon dönemleri analizi yanıltmasın diye tavan/taban sonrası 10 işlem günü içinde açılan işlemler istatistiklere katılmaz; manipülasyon soruşturmasındaki hisseler takip edilmez. Her iş günü 18:40'ta Telegram'a günlük özet gelir; gelmezse sistemi kontrol et. Bu uygulama bir karar destek aracıdır, yatırım tavsiyesi değildir.
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (x) => String(x).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const STALE_TAG = '<span class="tag">eski veri</span>';
+const num = (x) => x == null ? "-" : x.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (x) => x == null ? "-" : (x >= 0 ? "+" : "−") + Math.abs(x).toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%";
+const chg = (x, base) => pct(((x - base) / base) * 100);
+// 4 saatlik mum sabah 14:00'te, öğleden sonra 18:10'da kapanır (işlem kapanışları mum sonunda olur)
+const barEndAt = (t) => t + (new Date(t + 3 * 3600e3).getUTCHours() < 14 ? 4 * 3600e3 : 4 * 3600e3 + 600e3);
+const dayStr = (t) => new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "long", timeZone: "Europe/Istanbul" });
+const when = (t) => new Date(t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+const STATUS = { position: ["İşlemde", "var(--hold)"], pending: ["Hazırlanıyor", "var(--wait)"], idle: ["Bekliyor", "var(--idle)"] };
+const REASON = { "Stop": "Stop ile kapandı", "Zaman stopu": "Fiyat ilerlemediği için kapandı" };
+const open = new Set();
+let pooled = null, nSym = 0, manipOn = false;
+
+function row(key, c, tick, mid, big, sub, detail) {
+  const isOpen = open.has(key);
+  return `<div class="item" data-key="${key}">
+    <button class="row" type="button" style="--c:${c}" aria-expanded="${isOpen}">
+      <div class="tick">${tick}</div><div class="mid">${mid}</div><div class="big">${big}</div>
+      <div class="sub">${sub ? sub + "&nbsp;&nbsp;&nbsp;" : ""}<span class="more">Neden?</span></div>
+    </button>
+    <div class="detail"${isOpen ? "" : " hidden"}>${detail}</div>
+  </div>`;
+}
+
+// ---- Açıklama parçaları ----
+function checks(parts, d) {
+  if (!parts || !d) return "";
+  const gt = (ok) => ok ? "&gt;" : "≤";
+  const items = [
+    ["fTrend", "Ana trend yukarı", d.nma == null ? "NMA(120) için henüz yeterli veri yoktu" : `Fiyat ${num(d.close)} ${gt(parts.fTrend)} NMA(120) ${num(d.nma)}`],
+    ["fHtf", "Günlük grafikte trend yukarı", d.htfE == null ? "Günlük veri yetersiz" : `Önceki günlük kapanış ${num(d.htfC)} ${gt(parts.fHtf)} günlük EMA50 ${num(d.htfE)}`],
+    ["fAdx", "Trend güçleniyor (ADX)", d.adx == null ? "ADX hesaplanamadı" : `ADX ${num(d.adx)} (20'nin üstünde olmalı), 3 mum önce ${num(d.adxPrev)} idi (artıyor olmalı)`],
+    ["fVol", "Hacim destekliyor", d.volSma ? `Hacim 20 mum ortalamasının ${num(d.vol / d.volSma)} katı (1'in üstünde olmalı), OBV ${d.obvUp ? "yükselişte" : "yükselişte değil"}` : "Hacim verisi yok, filtre geçildi sayılır"],
+    ["fRs", "XU100 endeksinden güçlü", d.rsStock == null || d.rsIdx == null ? "Veri yetersiz" : `Son 40 mumda hisse ${pct(d.rsStock)}, XU100 ${pct(d.rsIdx)}`],
+    ["fIdx", "Piyasa (XU100) yukarı", d.idxE == null ? "Veri yetersiz" : `XU100 ${num(d.idxC)} ${gt(parts.fIdx)} EMA50 ${num(d.idxE)}`],
+  ];
+  return `<ul class="checks">${items.map(([k, label, why]) => `<li class="${parts[k] ? "ok" : "no"}">${label}<small>${why}</small></li>`).join("")}</ul>`;
+}
+
+function probBlock(p, what) {
+  if (!p) return "";
+  const v = Math.round(p.pct);
+  const own = p.own.n ? `Bu hissede ${p.tpHit ? "hedefe ulaşmış " : ""}${p.own.n} işlemde kârla kapanma oranı %${Math.round(p.own.pct)}. ` : "Bu hissede henüz benzer işlem yok. ";
+  const base = `${nSym} hissede ${p.base.sameScore ? "aynı skordaki" : "tüm"} ${p.tpHit ? "hedefe ulaşmış " : ""}${p.base.n} işlemde oran %${Math.round(p.base.pct)}.`;
+  return `<div class="prob"><span class="num${v < 50 ? " low" : ""}">%${v}</span><span>${what}</span></div>
+    <div class="meter" role="img" aria-label="Yüzde ${v}"><span style="width:${v}%"></span></div>
+    <p class="note">${own}${base} İkisi birleştirilerek hesaplandı (az işlemli hissede ortak geçmiş daha ağır basar). Son 1 yılın geçmiş işlemlerine dayanır. Kesinlik değil, geçmiş frekanstır.</p>`;
+}
+
+function earnBlockInfo(e) {
+  if (!e) return "";
+  return `<p class="err"><b>Bilanço filtresi devrede:</b> ${esc(e)}. İndikatör (Pine "Bilanço dönemi filtresi") bilançodan önceki 5 gün ve açıklamadan sonraki 3 mum yeni işlem açmaz; kırılım gelse de giriş yapılmaz ve Telegram'a "giriş yapılmadı" bildirimi gelir.</p>`;
+}
+
+function guardBlock(g) {
+  if (!g) return "";
+  if (!manipOn) return `<p class="info"><b>Not:</b> son 10 işlem gününde tavan/taban görüldü (${esc(g)}). Sinyal indikatördeki gibi geçerli; ancak eski manipülasyon dönemlerinde bu koşulda açılan işlemlerin avantajı düşüktü ve bu tür işlemler istatistiklere katılmaz.</p>`;
+  return `<p class="err"><b>Manipülasyon koruması devrede:</b> ${esc(g)}. Son 10 işlem gününde ya da gün içinde tavan/taban (±%9,5) görülen hissede yeni işlem açılmaz; kırılım gelse de giriş yapılmaz ve Telegram'a "giriş yapılmadı" bildirimi gelir. Geçmişte bu durumlarda açılan işlemlerin avantajı yoktu ve şişirme sonrası çöküşte stop boşlukla geçilebiliyor.</p>`;
+}
+
+function whyEntry(why, score, entry, t) {
+  if (!why) return "";
+  return `<h3>${t ? "Neden alındı?" : "Neden hazırlanıyor?"}</h3>
+    <p>${when(why.crossT)} mumunda hızlı Hull/Kalman çizgisi yavaş olanı yukarı kesti: kısa vadeli yön yukarı döndü. Sistem bu kesişimden sonraki 6 mum içinde fiyatın son 10 mumun zirvesini (<span class="k">${num(why.level)}</span>) aşmasını bekler.
+    ${t ? `${when(t)} mumunda fiyat bu seviyeyi aştı ve <span class="k">${num(entry)}</span>'den alındı.` : ""}
+    Bu kırılımın sayılması için 6 filtreden en az 4'ünün geçmesi gerekir; ${t ? "giriş anında skor" : "şu an skor"} <span class="k">${score}/6</span>:</p>
+    ${checks(why.parts, why.d)}`;
+}
+
+// ---- Güncel fiyat ve çizgi grafik (son ~2 ay, 4 saatlik kapanışlar; gece/hafta sonu boşlukları atlanır) ----
+const dayShort = (t) => new Date(t).toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" });
+function priceLine(r) {
+  if (r.price == null) return "";
+  const pc = r.chart && r.chart.prevClose;
+  const ch = pc ? ` · günlük <span class="${r.price >= pc ? "pos" : "neg"}">${chg(r.price, pc)}</span>` : "";
+  return `<p class="pricebar"><b>${num(r.price)}</b>son fiyat${ch}${r.priceTime ? " · " + when(r.priceTime) : ""} <span class="note">(15 dk gecikmeli)</span></p>`;
+}
+// lines: [{ v, label, c }] yatay çizgiler; points: [{ t, v, label, c }] işaretler
+function chartBlock(r, lines = [], points = []) {
+  const pts = r.chart && r.chart.pts;
+  if (!pts || pts.length < 2) return "";
+  // Genişlik ekrana göre: yazılar telefonda da bilgisayarda da gerçek boyutunda (11 px) görünür
+  const W = Math.max(300, Math.min(600, (document.querySelector(".wrap")?.clientWidth || 524) - 48)), H = Math.round(W * 0.36) + 30, pl = 4, pr = 92, pt = 12, pb = 24;
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const lv = lines.filter((l) => l.v != null), pin = points.filter((p) => p.v != null && p.t >= xs[0]);
+  let lo = Math.min(...ys, ...lv.map((l) => l.v), ...pin.map((p) => p.v)), hi = Math.max(...ys, ...lv.map((l) => l.v), ...pin.map((p) => p.v));
+  const pad = (hi - lo) * 0.06 || hi * 0.01; lo -= pad; hi += pad;
+  const X = (i) => pl + (i / (pts.length - 1)) * (W - pl - pr);
+  const Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const idxOf = (t) => { let k = 0; for (let i = 0; i < xs.length; i++) if (xs[i] <= t) k = i; return k; };
+  // sağdaki etiketler üst üste binmesin
+  const labels = [...lv.map((l) => ({ y: Y(l.v), text: `${l.label} ${num(l.v)}`, c: l.c })), { y: Y(ys.at(-1)), text: `Son ${num(ys.at(-1))}`, c: "var(--ink)" }].sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 13) labels[i].y = labels[i - 1].y + 13;
+  const gy = (f) => (pt + f * (H - pt - pb)).toFixed(1);
+  const grid = [0.25, 0.5, 0.75].map((f) => `<line class="grid" x1="${pl}" x2="${W - pr}" y1="${gy(f)}" y2="${gy(f)}"/>`).join("");
+  const path = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  const ln = lv.map((l) => `<line x1="${pl}" x2="${W - pr}" y1="${Y(l.v).toFixed(1)}" y2="${Y(l.v).toFixed(1)}" style="stroke:${l.c};stroke-width:1.5;stroke-dasharray:5 4"/>`).join("");
+  const lb = labels.map((l) => `<text x="${W - pr + 6}" y="${(l.y + 4).toFixed(1)}" class="lbl" style="fill:${l.c}">${esc(l.text)}</text>`).join("");
+  const mk = pin.map((p) => `<circle cx="${X(idxOf(p.t)).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="5" style="fill:${p.c};stroke:#fff;stroke-width:1.5"><title>${esc(p.label)}</title></circle>`).join("");
+  const ax = [0, Math.floor((xs.length - 1) / 2), xs.length - 1].map((i, k) => `<text x="${X(i).toFixed(1)}" y="${H - 6}" class="ax" text-anchor="${["start", "middle", "end"][k]}">${dayShort(xs[i])}</text>`).join("");
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(r.sym)} son 2 ayın fiyat grafiği">${grid}<path class="px" d="${path}"/>${ln}${mk}<circle cx="${X(xs.length - 1).toFixed(1)}" cy="${Y(ys.at(-1)).toFixed(1)}" r="3.5" style="fill:var(--ink)"/>${lb}${ax}</svg></div>`;
+}
+// Geçmiş işlemlerin giriş (yeşil) ve çıkış (kırmızı) noktaları
+const tradePoints = (trades) => (trades || []).flatMap((t) => [
+  { t: t.entryT, v: t.entry, c: "var(--hold)", label: `Giriş ${num(t.entry)} · ${when(t.entryT)}` },
+  { t: t.exitT, v: t.exit, c: "var(--loss)", label: `Çıkış ${num(t.exit)} (${pct(t.ret)}) · ${when(t.exitT)}` },
+]);
+
+function levels(entry, stop, tp) {
+  return `<div class="levels">
+    <div><small>Stop</small><b style="color:var(--loss)">${num(stop)}</b><small>${chg(stop, entry)}</small></div>
+    <div><small>Giriş</small><b>${num(entry)}</b><small>&nbsp;</small></div>
+    <div><small>Hedef</small><b style="color:var(--hold)">${num(tp)}</b><small>${chg(tp, entry)}</small></div>
+  </div>`;
+}
+
+function whyStop(entry, atr, initStop, stop) {
+  const trailed = stop != null && stop > initStop + 1e-9;
+  return `<h3>Stop neden ${num(initStop)}?</h3>
+    <p>ATR (son 14 mumun ortalama hareket aralığı) girişte <span class="k">${num(atr)}</span> idi. Stop = giriş ${num(entry)} − 2 × ATR = <span class="k">${num(initStop)}</span> (${chg(initStop, entry)}).
+    Hissenin normal dalgalanmasında stop olmamak için 2 ATR'lik boşluk bırakılır; fiyat bunun da altına inerse yükseliş senaryosu bozulmuş sayılır.</p>
+    <p>Fiyat yükseldikçe stop, görülen en yüksek fiyatın 3 ATR altına çekilir ve hiç aşağı inmez.${stop != null ? ` Şu anki stop: <span class="k">${num(stop)}</span>${trailed ? " (yukarı taşındı)" : ""}.` : ""}
+    Stop, 4 saatlik mumun <b>kapanışına</b> bakar: fiyat mum içinde stopun altına inip geri dönerse işlem kapanmaz.</p>`;
+}
+
+function whyTp(entry, initStop, tp) {
+  const risk = entry - initStop;
+  const rate = pooled ? `Geçmişte ${nSym} hissedeki ${pooled.trades} işlemde hedefe ulaşma oranı %${Math.round(pooled.tpRate)}.` : "";
+  return `<h3>Hedef neden ${num(tp)}?</h3>
+    <p>Risk = giriş − stop = <span class="k">${num(risk)}</span> (${chg(initStop, entry)}). Hedef = giriş + 2 × risk = <span class="k">${num(tp)}</span> (${chg(tp, entry)}).
+    Yani kazanç potansiyeli riskin 2 katı (2R): yarıdan azı tutsa bile toplamda kâr bırakacak bir oran. ${rate}</p>
+    <p>Hedefe ulaşınca işlem kapanmaz; takip eden stop kârı korur ve trend sürerse daha fazlasına izin verir.</p>`;
+}
+
+function whyTime(entry, atr, bars) {
+  return `<h3>Zaman stopu</h3>
+    <p>Girişten 12 mum (~6 işlem günü) sonra, 4 saatlik mum girişin 1 ATR üstünün (<span class="k">${num(entry + atr)}</span>) altında kapanırsa işlem kapatılır; kural sonraki mumlarda da geçerlidir. Sermaye ilerlemeyen hissede beklemez.${bars == null ? "" : bars >= 12 ? ` Girişten bu yana ${bars} mum geçti: kural devrede.` : ` Şu an ${bars}/12 mum geçti.`}</p>`;
+}
+
+// ---- Son 12 ay performansı (kapanan işlemler, çıkış ayına göre) ----
+function renderPerf(d) {
+  const all = d.results.flatMap((r) => (r.history || []).map(([e, x, ret, c]) => ({ e, x, ret, c })));
+  const used = all.filter((t) => !t.c);
+  const skipped = all.length - used.length;
+  if (!used.length) { $("perf").innerHTML = `<div class="empty">Son 12 ayda kapanan işlem yok.</div>`; return; }
+  const key = (t) => new Date(t + 3 * 3600e3).toISOString().slice(0, 7);
+  const months = [];
+  const now = new Date(Date.now() + 3 * 3600e3);
+  // Son 365 günde açılan işlemler: ilk satır bir yıl önceki ayın kalan günleri, son satır bu ay
+  for (let k = 12; k >= 0; k--) { const m = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - k, 1)); months.push(m.toISOString().slice(0, 7)); }
+  const pc = (x) => `<span class="${x >= 0 ? "pos" : "neg"}">${pct(x)}</span>`;
+  const rows = months.map((m) => {
+    const ts = used.filter((t) => key(t.x) === m);
+    const sum = ts.reduce((a, t) => a + t.ret, 0), w = ts.filter((t) => t.ret > 0).length;
+    const label = new Date(m + "-15T00:00:00Z").toLocaleDateString("tr-TR", { month: "short", year: "numeric" });
+    return { label, n: ts.length, w, avg: ts.length ? sum / ts.length : null, sum, port: sum / nSym };
+  });
+  const n = used.length, w = used.filter((t) => t.ret > 0).length, sum = used.reduce((a, t) => a + t.ret, 0);
+  const posMonths = rows.filter((r) => r.n && r.port > 0).length, activeMonths = rows.filter((r) => r.n).length;
+  $("perf").innerHTML = `<div class="perf-sum">Ayda ortalama <b>${(n / 12).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}</b> işlem ·
+      kârlı oran <b>%${Math.round((w / n) * 100)}</b> (${w}/${n}) · işlem başına ortalama <b>${pct(sum / n)}</b> ·
+      sermaye ${nSym} hisseye eşit bölünürse aylık ortalama <b>${pct(sum / nSym / 12)}</b> (kârlı ay: ${posMonths}/${activeMonths})</div>
+    <table class="perf"><thead><tr><th>Ay</th><th>İşlem</th><th>Kârlı</th><th>İşlem başı</th><th>Toplam</th><th>Sermaye/${nSym}</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${r.label}</td><td>${r.n || "-"}</td><td>${r.n ? r.w : "-"}</td><td>${r.avg == null ? "-" : pc(r.avg)}</td><td>${r.n ? pc(r.sum) : "-"}</td><td>${r.n ? pc(r.port) : "-"}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="note">Son 365 günde açılıp kapanan işlemler, çıkış ayına göre (ilk ve son ay kısmi). "Toplam": her işleme aynı tutar yatırılmış gibi getirilerin toplamı. "Sermaye/${nSym}": sermaye ${nSym} hisseye eşit bölünmüş, her hisse kendi payıyla işlem yapmış gibi. Komisyon ve kayma hariç; stop emriyle girildiği varsayılır.${skipped ? ` Tavan/taban sonrası açılan ${skipped} işlem hariç.` : ""} Geçmiş performans geleceği garanti etmez.</p>`;
+}
+
+// ---- Bölümler ----
+function render(d) {
+  pooled = d.pooled;
+  nSym = d.results.length;
+  manipOn = !!d.manipGuard;
+  $("updated").textContent = "Son tarama " + when(d.updatedAt) +
+    (d.lastScheduled ? " · otomatik tarama " + when(d.lastScheduled) : "") +
+    (d.lastSummary ? " · son günlük özet " + new Date(d.lastSummary + "T12:00:00Z").toLocaleDateString("tr-TR", { day: "numeric", month: "short" }) : "");
+  const trNow = new Date(Date.now() + 3 * 3600e3), mins = trNow.getUTCHours() * 60 + trNow.getUTCMinutes();
+  const session = trNow.getUTCDay() >= 1 && trNow.getUTCDay() <= 5 && mins >= 9 * 60 + 30 && mins <= 19 * 60;
+  const ageMin = Math.round((Date.now() - d.updatedAt) / 60000);
+  const fast = mins >= 9 * 60 + 55 && mins <= 18 * 60 + 45;
+  $("stale").innerHTML = session && ageMin > (fast ? 12 : 25) ? `<div class="err">Veriler ${ageMin} dakikadır güncellenmedi. Taramalarda sorun olabilir; Yenile'ye basarak tekrar dene. Sorun 30 dakikadan uzun sürerse Telegram'a uyarı gelir.</div>` : "";
+  if (d.unsent > 0) $("stale").innerHTML += `<div class="err">${d.unsent} bildirim Telegram'a gönderilemedi, her taramada tekrar deneniyor. Telegram botunu engellemediğinden ve Netlify'daki TELEGRAM_TOKEN / TELEGRAM_CHAT_ID değerlerinden emin ol.</div>`;
+  $("error").innerHTML = d.errors && d.errors.length ? `<div class="err">Son taramada sorun: ${esc(d.errors.join(", "))}. Bir sonraki taramada tekrar denenecek.</div>` : "";
+  if (d.earnings && !d.earnings.ok) $("error").innerHTML += `<div class="info">Bilanço tarihleri şu an alınamıyor${d.earnings.error ? " (" + esc(d.earnings.error) + ")" : ""}; bilanço filtresi son bilinen tarihlerle çalışıyor.</div>`;
+  if (d.notes && d.notes.length) $("error").innerHTML += `<div class="info">${d.notes.map(esc).join("<br>")}</div>`;
+
+  const hold = d.results.filter((r) => r.position);
+  $("n-hold").textContent = hold.length || "";
+  $("hold").innerHTML = hold.length ? hold.map((r) => {
+    const p = r.position;
+    const warn = p.stopWarn ? `<p class="err">Fiyat şu an stopun altında. 4 saatlik mum bu seviyenin altında kapanırsa işlem kapanacak.</p>` : "";
+    const tpNote = (p.tpHit ? `<p>Hedefe ulaşıldı; işlem takip eden stopla devam ediyor.</p>` : "") + guardBlock(p.caution);
+    return row(`pos-${r.sym}`, p.pnl >= 0 ? "var(--hold)" : "var(--loss)", r.sym,
+      `Giriş <b>${num(p.entry)}</b><br>Son <b>${num(r.price)}</b>${p.live ? '<span class="tag">mum kapanmadı</span>' : ""}${r.stale ? STALE_TAG : ""}`,
+      pct(p.pnl),
+      `Stop ${num(p.stop)}&nbsp;&nbsp;&nbsp;Hedef ${num(p.tp)}&nbsp;&nbsp;&nbsp;Giriş mumu ${when(p.since)}`,
+      priceLine(r) + chartBlock(r, [{ v: p.tp, label: "Hedef", c: "var(--hold)" }, { v: p.entry, label: "Giriş", c: "var(--muted)" }, { v: p.stop, label: "Stop", c: "var(--loss)" }], [...tradePoints(r.trades), { t: p.since, v: p.entry, c: "var(--hold)", label: `Giriş ${num(p.entry)} · ${when(p.since)}` }]) +
+      warn + probBlock(p.prob, p.tpHit ? "ihtimalle kârla kapanır (hedefe ulaşmış işlemlerin geçmişine göre)" : "ihtimalle kârla kapanır (geçmiş işlemlere göre)") + tpNote +
+      levels(p.entry, p.initStop, p.tp) + whyEntry(p.why, p.score, p.entry, p.since) +
+      whyStop(p.entry, p.atr, p.initStop, p.stop) + whyTp(p.entry, p.initStop, p.tp) + whyTime(p.entry, p.atr, p.bars));
+  }).join("") : `<div class="empty">Şu an açık işlem yok. Yeni bir giriş olduğunda burada görünür ve Telegram'a bildirim gelir.</div>`;
+
+  const wait = d.results.filter((r) => r.pending);
+  $("n-wait").textContent = wait.length || "";
+  $("wait").innerHTML = wait.length ? wait.map((r) => {
+    const p = r.pending;
+    return row(`wait-${r.sym}`, "var(--wait)", r.sym,
+      `<b>${num(p.level)}</b> üstüne çıkarsa alım${p.earn ? '<span class="tag guard">bilanço</span>' : p.guard ? (manipOn ? '<span class="tag guard">koruma</span>' : '<span class="tag">tavan/taban</span>') : ""}${r.stale ? STALE_TAG : ""}<br>Son <b>${num(r.price)}</b> (${chg(p.level, r.price)} uzakta)`,
+      `${p.score}/6`,
+      p.left > 1 ? `Kırılım için ${p.left} mum (~${Math.ceil(p.left / 2)} işlem günü) süre var` : "Kırılım için son mum",
+      priceLine(r) + chartBlock(r, [{ v: p.level, label: "Alış", c: "var(--wait)" }], tradePoints(r.trades)) +
+      earnBlockInfo(p.earn) + guardBlock(p.earn ? null : p.guard) + probBlock(p.prob, "ihtimalle kârla kapanır (alım gelirse, geçmiş işlemlere göre)") +
+      (p.earn || (p.guard && manipOn) ? "" : `<p><b>Gecikmesiz alım için:</b> "İşleme girdi" bildirimi, Yahoo'nun 15 dakikalık gecikmesi nedeniyle kırılımdan ~15–17 dk sonra gelir (seans içinde 2 dakikada bir taranır); o arada fiyat ortalama %0,3–0,4 yükselmiş olur (son 60 günde ölçüldü). Bu seviyeye aracı kurumunda şartlı (stop) alış emri girersen backtest'teki fiyattan alırsın. İstisna: açılış önceki kapanıştan 1 ATR'den fazla boşlukla gelirse sistem o mumda girmez (sonraki mumda girebilir); böyle bir açılışta emrin gerçekleşirse giriş fiyatın sistemdekinden farklı olur.</p>`) +
+      `<p>Alım gelirse yaklaşık seviyeler (kesin değerler giriş mumunda hesaplanır):</p>` + levels(p.level, p.stop, p.tp) +
+      whyEntry({ crossT: p.crossT, level: p.level, parts: p.parts, d: p.d }, p.score, null, null) +
+      whyStop(p.level, p.atr, p.stop, null) + whyTp(p.level, p.stop, p.tp));
+  }).join("") : `<div class="empty">Alım için hazırlanan hisse yok.</div>`;
+
+  renderPerf(d);
+  const bySym = Object.fromEntries(d.results.map((r) => [r.sym, r]));
+  const closed = d.results.flatMap((r) => r.trades || []).sort((a, b) => b.exitT - a.exitT).slice(0, 8);
+  $("closed").innerHTML = closed.length ? closed.map((t) => row(`tr-${t.sym}-${t.entryT}`, t.ret >= 0 ? "var(--hold)" : "var(--loss)", t.sym,
+      `${REASON[t.reason] || t.reason}<br>${when(barEndAt(t.exitT))}`,
+      pct(t.ret),
+      `Giriş ${num(t.entry)}&nbsp;&nbsp;&nbsp;Çıkış ${num(t.exit)}`,
+      chartBlock(bySym[t.sym] || {}, [], tradePoints([t])) +
+      `<h3>Nasıl kapandı?</h3><p>${t.reason === "Stop"
+        ? `${when(t.exitT)} mumu stopun (<span class="k">${num(t.stop)}</span>) altında kapandı (mum kapanışı ${when(barEndAt(t.exitT))}).${t.stop > t.initStop ? " Stop, fiyat yükseldikçe ilk seviyesinden (" + num(t.initStop) + ") yukarı taşınmıştı" + (t.ret >= 0 ? "; bu sayede kâr korundu." : ".") : ""}`
+        : `Girişten ${t.bars} mum sonra 4 saatlik kapanış, girişin 1 ATR üstünün (${num(t.entry + t.atr)}) altında kaldı. 12 mum dolduktan sonra bu, fiyatın yeterince ilerlemediği anlamına gelir; işlem zaman stopu ile kapatıldı.`}
+        ${t.tpHit ? " İşlem kapanmadan önce hedefe (" + num(t.tp) + ") ulaşmıştı." : ""} Sonuç ${pct(t.ret)}.${t.caution ? " Bu işlem tavan/taban sonrası açıldığı için istatistiklere katılmadı." : ""}</p>` +
+      levels(t.entry, t.initStop, t.tp) + whyEntry(t.why, t.score, t.entry, t.entryT))).join("")
+    : `<div class="empty">Henüz kapanan işlem yok.</div>`;
+
+  $("watch").innerHTML = d.results.map((r) => {
+    const [label, c] = STATUS[r.status];
+    const s = r.stats;
+    const pf = s.pf == null ? (s.trades ? "∞ (kayıp yok)" : "-") : s.pf.toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+    return row(`watch-${r.sym}`, c, r.sym, `${label}${r.stale ? STALE_TAG : ""}<br>Skor <b>${r.score}/6</b>`, num(r.price),
+      `Son 1 yıl: ${s.trades} işlem, %${Math.round(s.winRate)} kazanma, kâr faktörü ${pf}`,
+      priceLine(r) + chartBlock(r, [], tradePoints(r.trades)) +
+      `<h3>Şu anki skor: ${r.score}/6</h3><p>Alım için önce Hull/Kalman kesişimi, ardından 10 mumluk zirvenin kırılması ve en az 4/6 skor gerekir.</p>` +
+      checks(r.parts, r.d) +
+      `<h3>Son 1 yıl</h3><p>${s.trades} işlem, ${s.wins} kârlı (%${Math.round(s.winRate)}). Hedefe ulaşma oranı %${Math.round(s.tpRate)}. Ortalama kazanç ${pct(s.avgWin)}, ortalama kayıp ${pct(s.avgLoss)}. Kâr faktörü ${pf} (toplam kazanç / toplam kayıp; 1'in üstü kârlı).${s.excluded ? ` Tavan/taban sonrası açılan ${s.excluded} işlem (eski manipülasyon dönemlerine özgü koşul) bu sayılara katılmadı.` : ""}</p>` +
+      (r.earnings && (r.earnings.next || r.earnings.last) ? `<h3>Bilanço</h3><p>${r.earnings.next ? `Sonraki bilanço: <span class="k">${dayStr(r.earnings.next)}</span> (Yahoo; tahmini olabilir). ` : ""}${r.earnings.last ? `Son açıklanan: ${dayStr(r.earnings.last)}. ` : ""}Bilançodan önceki 5 gün ve sonraki 3 mum yeni giriş yapılmaz.</p>` : "") +
+      (r.dataNotes && r.dataNotes.length ? `<h3>Veri düzeltmeleri</h3><p>${r.dataNotes.map(esc).join("<br>")}</p>` : ""));
+  }).join("");
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("button.row");
+  if (!btn) return;
+  const item = btn.parentElement, key = item.dataset.key, det = item.querySelector(".detail");
+  const isOpen = btn.getAttribute("aria-expanded") === "true";
+  btn.setAttribute("aria-expanded", String(!isOpen));
+  det.hidden = isOpen;
+  isOpen ? open.delete(key) : open.add(key);
+});
+
+// Telegram'daki "Detayı sitede gör" linki: #SEMBOL ile o hissenin işlemini aç
+function openFromHash() {
+  const sym = location.hash.slice(1).toUpperCase();
+  if (!/^[A-Z0-9]{2,10}$/.test(sym)) return;
+  const item = [`pos-${sym}`, `wait-${sym}`, `watch-${sym}`].map((k) => document.querySelector(`[data-key="${k}"]`)).find(Boolean);
+  if (!item) return;
+  const btn = item.querySelector("button.row");
+  if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+  item.scrollIntoView({ behavior: "smooth", block: "start" });
+  history.replaceState(null, "", location.pathname);
+}
+
+let loading = false;
+async function load(refresh) {
+  if (loading) return;
+  loading = true;
+  const btn = $("refresh");
+  btn.disabled = true;
+  btn.textContent = refresh ? "Yenileniyor…" : "Yenile";
+  try {
+    const res = await fetch("/api/state" + (refresh ? "?refresh=1" : ""), { cache: "no-store" });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || "Sunucu yanıt vermedi");
+    render(d);
+    openFromHash();
+    if (refresh) document.querySelectorAll(".row").forEach((el) => el.classList.add("flash"));
+  } catch (e) {
+    $("updated").textContent = "Güncellenemedi";
+    $("error").innerHTML = `<div class="err">${esc(e.message)}. İnternet bağlantını kontrol edip Yenile'ye bas.</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Yenile";
+    loading = false;
+  }
+}
+
+$("refresh").addEventListener("click", () => load(true));
+// Sayfa açıkken seans saatlerinde 2 dakikada bir kendiliğinden güncellenir (kayıtlı veriyi okur, tarama başlatmaz)
+setInterval(() => {
+  if (document.visibilityState !== "visible") return;
+  const d = new Date(Date.now() + 3 * 3600e3), m = d.getUTCHours() * 60 + d.getUTCMinutes();
+  if (d.getUTCDay() >= 1 && d.getUTCDay() <= 5 && m >= 9 * 60 + 55 && m <= 18 * 60 + 35) load(false);
+}, 120000);
+window.addEventListener("hashchange", openFromHash);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(false); });
+load(false);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+</script>
+</body>
+</html>
